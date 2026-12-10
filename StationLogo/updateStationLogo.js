@@ -273,13 +273,13 @@ function getStationLogoURL(piCode, frequency, size = 64) {
 
 // Function to update the station logo based on various parameters
 function updateStationLogo(piCode, ituCode, Program, frequency) {
-  const logoURL = getStationLogoURL(piCode, frequency, 300);
-  // setImageRequestedSize(logoImage, logoURL, 64);
+  // getBustedUrl adds a cache buster only right after a long press (forceLogoRefresh), so a long press
+  // really fetches the logo again instead of showing the browser's cached copy.
+  const logoURL = getBustedUrl(getStationLogoURL(piCode, frequency, 300));
   logoImage.attr('src', logoURL);
   logoImage.css('cursor', 'pointer');
   logoImage.off('click');
   logoImage.on('click', () => {
-      // setImageRequestedSize($('#large-station-logo'), logoURL, 300);
       $('#large-station-logo').attr('src', logoURL);
       $('#popup-panel-station-logo').resizable("disable");
       togglePopup('#popup-panel-station-logo');
