@@ -156,9 +156,26 @@ $('#station-logo, #station-logo-phone').on('mousedown touchstart', function(e) {
 });
 // ==========================================
 
+// Shown while there is no logo (also instead of the browser's broken-image icon).
+const EMPTY_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAAXNSR0IArs4c6QAAAAtJREFUGFdjYAACAAAFAAGq1chRAAAAAElFTkSuQmCC';
+
+// The tuner's position from static_data, or null. static_data can hold null (stored as the text "null")
+// or nothing yet right after a (re)boot; FMLIST answers such a request with the text "5.04" instead of
+// an image, which showed as a broken image. (The old fallback was a position in Munich.)
+function tunerPosition() {
+  const lat = parseFloat(localStorage.getItem('qthLatitude'));
+  const lon = parseFloat(localStorage.getItem('qthLongitude'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat, lon };
+}
+
+// FMLIST logo address, or null while the frequency or the tuner's position is not known.
 function getStationLogoURL(piCode, frequency, size = 64) {
+  const fx = Math.round(parseFloat(frequency) * 1000);
+  const pos = tunerPosition();
+  if (!Number.isFinite(fx) || fx <= 0 || !pos) return null;
   const lang = getDefaultLang() || 'en';
-  return `${logoBaseURL}?fx=${frequency*1000}&pi=${piCode === '?' ? 0 : piCode}&size=${size}&pos=${localStorage.getItem('qthLatitude') || '48.401444'},${localStorage.getItem('qthLongitude') || '11.741081'}&lang=${lang}`;
+  return `${logoBaseURL}?fx=${fx}&pi=${piCode === '?' ? 0 : piCode}&size=${size}&pos=${pos.lat},${pos.lon}&lang=${lang}`;
 }
 
 // Function to update the station logo based on various parameters
@@ -168,11 +185,20 @@ function updateStationLogo(piCode, ituCode, Program, frequency) {
   if (!ituCode || ituCode.includes('?')) ituCode = '?';
   if (!Program) Program = '';
 
+  const baseURL = getStationLogoURL(piCode, frequency, 300);
+  if (!baseURL) {
+    // Position or frequency not known yet: placeholder (not the previous station's logo); the next message tries again.
+    if (logoImage.attr('src') !== EMPTY_LOGO) logoImage.attr('src', EMPTY_LOGO);
+    return false;
+  }
   // getBustedUrl adds a cache buster only right after a long press (forceLogoRefresh), so a long press
   // really fetches the logo again instead of showing the browser's cached copy.
-  const logoURL = getBustedUrl(getStationLogoURL(piCode, frequency, 300));
+  const logoURL = getBustedUrl(baseURL);
   // Messages also come for PS changes; setting the same address again would only reload the image.
   if (logoImage.attr('src') !== logoURL) logoImage.attr('src', logoURL);
+  // The large logo follows a frequency change while its popup is open.
+  const $large = $('#large-station-logo');
+  if ($('#popup-panel-station-logo').is(':visible') && $large.attr('src') !== logoURL) $large.attr('src', logoURL);
   logoImage.css('cursor', 'pointer');
   logoImage.off('click');
   logoImage.on('click', () => {
@@ -189,7 +215,18 @@ function updateStationLogo(piCode, ituCode, Program, frequency) {
   logoImage.attr('data-Program', Program);
   logoImage.attr('data-frequency', frequency);
   logoImage.attr('title', `Plugin Version: ${pluginVersion}`);
+  return true;
 }
+
+// A logo that does not load (FMLIST unreachable, or an answer that is not an image) shows the empty
+// placeholder instead of the browser's broken-image icon. The next station change or a long press tries again.
+// Image 'error' events do not bubble, hence a capturing listener on the document.
+document.addEventListener('error', (event) => {
+  const img = event.target;
+  if (img && ['station-logo', 'station-logo-phone', 'large-station-logo'].includes(img.id) && img.src !== EMPTY_LOGO) {
+    img.src = EMPTY_LOGO;
+  }
+}, true);
 
 let lastLogoState = {
     piCode: null,
@@ -265,8 +302,11 @@ function handleStationLogoUpdate(event) {
                 psCode !== lastLogoState.psCode
             )
         ) {
-            updateStationLogo(piCode, ituCode, Program, frequenz);
-            lastLogoState = { piCode, ituCode, Program, frequenz, psCode };
+            // Remembered only when the logo was set, so a message that came before the tuner's position
+            // was known (right after load) is tried again with the next message.
+            if (updateStationLogo(piCode, ituCode, Program, frequenz)) {
+                lastLogoState = { piCode, ituCode, Program, frequenz, psCode };
+            }
         }
 
     } catch (err) {
