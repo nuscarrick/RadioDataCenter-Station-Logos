@@ -11,7 +11,6 @@
 ///                                                                                ///
 //////////////////////////////////////////////////////////////////////////////////////
 
-const updateLogoOnPiCodeChange = true; 		// Enable or disable updating the logo when the PI code changes on the current frequency. For Airspy and other SDR receivers, this function should be set to false.
 
 //////////////////////////////////////////////////////////////////////////////////////
 
@@ -108,10 +107,6 @@ if (window.innerWidth < 768) {
     logoImage = $('#station-logo');
 }
 
-let currentFrequency = null;
-let logoLoadedForCurrentFrequency = false;
-let logoLoadingInProgress = false;
-let defaultLogoLoadedForFrequency = {}; // New flag object to track default logo for each frequency
 
 // Helper to force image reload by bypassing browser cache
 function getBustedUrl(url) {
@@ -144,14 +139,6 @@ function forceLogoRefresh() {
     logoImage.css('opacity', '0.3');
     setTimeout(() => logoImage.css('opacity', '1'), 300);
 
-    // Reset state flags to force update
-    logoLoadedForCurrentFrequency = false;
-    if(frequency) defaultLogoLoadedForFrequency[frequency] = false;
-    logoLoadingInProgress = false;
-    
-    // Temporarily empty attributes so the update function doesn't skip thinking it's the same station
-    logoImage.attr('data-picode', ''); 
-
     // Trigger reload
     updateStationLogo(piCode.trim(), ituCode, Program, frequency);
 }
@@ -176,10 +163,16 @@ function getStationLogoURL(piCode, frequency, size = 64) {
 
 // Function to update the station logo based on various parameters
 function updateStationLogo(piCode, ituCode, Program, frequency) {
+  // undefined when the message has no PI / no txInfo (no transmitter identified): '?' too, instead of throwing.
+  if (!piCode || piCode.includes('?')) piCode = '?';
+  if (!ituCode || ituCode.includes('?')) ituCode = '?';
+  if (!Program) Program = '';
+
   // getBustedUrl adds a cache buster only right after a long press (forceLogoRefresh), so a long press
   // really fetches the logo again instead of showing the browser's cached copy.
   const logoURL = getBustedUrl(getStationLogoURL(piCode, frequency, 300));
-  logoImage.attr('src', logoURL);
+  // Messages also come for PS changes; setting the same address again would only reload the image.
+  if (logoImage.attr('src') !== logoURL) logoImage.attr('src', logoURL);
   logoImage.css('cursor', 'pointer');
   logoImage.off('click');
   logoImage.on('click', () => {
@@ -188,43 +181,14 @@ function updateStationLogo(piCode, ituCode, Program, frequency) {
       togglePopup('#popup-panel-station-logo');
   });
 
-  if (logoLoadingInProgress) return;
-
-  let oldPiCode = logoImage.attr('data-picode');
-  let oldItuCode = logoImage.attr('data-itucode');
-  let oldProgram = logoImage.attr('data-Program');
-
-  // undefined when the message has no PI / no txInfo (no transmitter identified): '?' too, instead of throwing.
-  if (!piCode || piCode.includes('?')) piCode = '?';
-    if (!ituCode || ituCode.includes('?')) ituCode = '?';
-    if (!Program) Program = '';
-
-    // If the PI code has changed, trigger a delay to check again
-    if (piCode !== oldPiCode && updateLogoOnPiCodeChange) {
-        setTimeout(() => {
-            if (piCode !== oldPiCode && updateLogoOnPiCodeChange) {
-                logoLoadedForCurrentFrequency = false;
-                defaultLogoLoadedForFrequency[frequency] = false;
-            }
-        }, 1500);
-    }
-
-    // Check if the frequency has changed
-    if (frequency !== currentFrequency) {
-      currentFrequency = frequency;
-      logoLoadedForCurrentFrequency = false; 
-      defaultLogoLoadedForFrequency[frequency] = false;
-    }
-
-    // Only load the logo if the frequency has changed or if the PI code, ITU code, or Program have changed
-    if (!logoLoadedForCurrentFrequency || (updateLogoOnPiCodeChange && (piCode !== oldPiCode || ituCode !== oldItuCode || Program !== oldProgram))) {
-        logoLoadingInProgress = true;
-        logoImage.attr('data-picode', piCode);
-        logoImage.attr('data-itucode', ituCode);
-        logoImage.attr('data-Program', Program);
-        logoImage.attr('data-frequency', frequency);
-        logoImage.attr('title', `Plugin Version: ${pluginVersion}`);
-    }
+  // The station shown, for the long-press refresh. These were only written once per page: a flag that
+  // nothing reset any more (its reset was in the removed search chain) skipped this part afterwards, so a
+  // long press reloaded the first station's logo of the session.
+  logoImage.attr('data-picode', piCode);
+  logoImage.attr('data-itucode', ituCode);
+  logoImage.attr('data-Program', Program);
+  logoImage.attr('data-frequency', frequency);
+  logoImage.attr('title', `Plugin Version: ${pluginVersion}`);
 }
 
 let lastLogoState = {
