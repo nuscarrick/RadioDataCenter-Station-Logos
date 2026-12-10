@@ -1,13 +1,13 @@
 (() => {
 //////////////////////////////////////////////////////////////////////////////////////
 ///                                                                                ///
-///  STATION LOGO INSERT SCRIPT FOR FM-DX-WEBSERVER (V4.0)                        ///
-///                                                                                /// 
-///  Thanks to Ivan_FL, Adam W, mc_popa, noobish & bjoernv for the ideas/design    /// 
-///  and AmateurAudioDude for the code customizations!                             ///
+///  STATION LOGO PLUGIN FOR FM-DX-WEBSERVER (V1.1)                                ///
 ///                                                                                ///
-///  New Logo Files (png/svg) and Feedback are welcome!                            ///
-///  73! Highpoint                                                                 ///
+///  Author: RadioDataCenter                                                       ///
+///  https://github.com/nuscarrick/RadioDataCenter-Station-Logos                   ///
+///                                                                                ///
+///  Based on the Station Logo plugin (V4.0) by Highpoint,                         ///
+///  https://github.com/Highpoint2000/webserver-station-logos (GPL-3.0)            ///
 ///                                                                                ///
 //////////////////////////////////////////////////////////////////////////////////////
 
