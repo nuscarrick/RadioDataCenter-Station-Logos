@@ -16,7 +16,7 @@
 
 window.forceImageReload = false; // Flag for Cache-Busting on Long Press
 
-const pluginVersion = '1.0';
+const pluginVersion = '1.1';
 // Logos come from FMLIST only.
 const logoBaseURL = 'https://api.fmlist.org/fmscan.com/logobystation.php';
 
