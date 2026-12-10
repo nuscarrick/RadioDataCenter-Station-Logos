@@ -189,6 +189,25 @@ function showLogo(url) {
   if ($('#popup-panel-station-logo').is(':visible') && $large.attr('src') !== url) $large.attr('src', url);
 }
 
+// Click to open the large logo, only for a real station logo. The FMSCAN logo (unknown station, no logo)
+// is not enlarged: no pointer, no click, and an open popup is closed.
+function setEnlargeable(url) {
+  logoImage.off('click');
+  if (!url || url === FMSCAN_LOGO) {
+    logoImage.css('cursor', 'default');
+    if ($('#popup-panel-station-logo').is(':visible')) togglePopup('#popup-panel-station-logo');
+    return;
+  }
+  logoImage.css('cursor', 'pointer');
+  logoImage.on('click', () => {
+      // Long press (forceLogoRefresh) also ends in a click: it must not open the popup.
+      if (window.isLongPressInProgress) return;
+      $('#large-station-logo').attr('src', url);
+      $('#popup-panel-station-logo').resizable("disable");
+      togglePopup('#popup-panel-station-logo');
+  });
+}
+
 // Function to update the station logo based on various parameters
 function updateStationLogo(piCode, ituCode, Program, frequency) {
   // undefined when the message has no PI / no txInfo (no transmitter identified): '?' too, instead of throwing.
@@ -200,6 +219,7 @@ function updateStationLogo(piCode, ituCode, Program, frequency) {
   if (!baseURL) {
     // Position or frequency not known yet: FMSCAN logo (not the previous station's logo); the next message tries again.
     showLogo(FMSCAN_LOGO);
+    setEnlargeable(null);
     return false;
   }
   // Station not identified by the tuner (no name from txInfo): no FMLIST request, the FMSCAN logo.
@@ -207,13 +227,7 @@ function updateStationLogo(piCode, ituCode, Program, frequency) {
   // really fetches the logo again instead of showing the browser's cached copy.
   const logoURL = Program ? getBustedUrl(baseURL) : FMSCAN_LOGO;
   showLogo(logoURL);
-  logoImage.css('cursor', 'pointer');
-  logoImage.off('click');
-  logoImage.on('click', () => {
-      $('#large-station-logo').attr('src', logoURL);
-      $('#popup-panel-station-logo').resizable("disable");
-      togglePopup('#popup-panel-station-logo');
-  });
+  setEnlargeable(logoURL);
 
   // The station shown, for the long-press refresh. These were only written once per page: a flag that
   // nothing reset any more (its reset was in the removed search chain) skipped this part afterwards, so a
@@ -233,6 +247,7 @@ document.addEventListener('error', (event) => {
   const img = event.target;
   if (img && ['station-logo', 'station-logo-phone', 'large-station-logo'].includes(img.id) && img.src !== FMSCAN_LOGO) {
     img.src = FMSCAN_LOGO;
+    setEnlargeable(null); // the FMSCAN logo is not enlarged
   }
 }, true);
 
