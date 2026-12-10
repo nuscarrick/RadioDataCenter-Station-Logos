@@ -181,12 +181,35 @@ function getStationLogoURL(piCode, frequency, size = 64) {
   return `${logoBaseURL}?fx=${fx}&pi=${piCode === '?' ? 0 : piCode}&size=${size}&pos=${pos.lat},${pos.lon}&lang=${lang}`;
 }
 
-// Sets the logo, and the large logo while its popup is open (so it follows a frequency change).
-// Messages also come for PS changes; setting the same address again would only reload the image.
+// After a tune the tuner clears the station name and sends the new one about a second later, so the logo
+// passes through the FMSCAN logo. An open large-logo popup keeps its last real logo for this long and then
+// switches straight to the new one; it closes only if the station is still unknown after this time.
+const POPUP_GRACE_MS = 4000;
+let popupCloseTimer = null;
+const popupVisible = () => $('#popup-panel-station-logo').is(':visible');
+
+function cancelPopupClose() {
+  clearTimeout(popupCloseTimer);
+  popupCloseTimer = null;
+}
+
+function closePopupSoon() {
+  if (!popupVisible() || popupCloseTimer) return;
+  popupCloseTimer = setTimeout(() => {
+    popupCloseTimer = null;
+    if (popupVisible() && logoImage.attr('src') === FMSCAN_LOGO) togglePopup('#popup-panel-station-logo');
+  }, POPUP_GRACE_MS);
+}
+
+// Sets the logo, and the large logo while its popup is open (so it follows a frequency change; the FMSCAN
+// logo is not put into the popup, see closePopupSoon). Messages also come for PS changes; setting the same
+// address again would only reload the image.
 function showLogo(url) {
   if (logoImage.attr('src') !== url) logoImage.attr('src', url);
+  if (url === FMSCAN_LOGO || !popupVisible()) return;
+  cancelPopupClose();
   const $large = $('#large-station-logo');
-  if ($('#popup-panel-station-logo').is(':visible') && $large.attr('src') !== url) $large.attr('src', url);
+  if ($large.attr('src') !== url) $large.attr('src', url);
 }
 
 // Click to open the large logo, only for a real station logo. The FMSCAN logo (unknown station, no logo)
@@ -195,7 +218,7 @@ function setEnlargeable(url) {
   logoImage.off('click');
   if (!url || url === FMSCAN_LOGO) {
     logoImage.css('cursor', 'default');
-    if ($('#popup-panel-station-logo').is(':visible')) togglePopup('#popup-panel-station-logo');
+    closePopupSoon();
     return;
   }
   logoImage.css('cursor', 'pointer');
@@ -310,6 +333,10 @@ function handleStationLogoUpdate(event) {
 
     try {
         const data = JSON.parse(event.data);
+        // Only the tuner's data messages carry the frequency. Others on the same socket (e.g. the 30 s
+        // 'userPresets' refresh) were read as "no station" and left the FMSCAN logo up: the next data
+        // message looked unchanged, so the station's logo never came back.
+        if (data.type || data.freq === undefined) return;
         const piCode   = data.pi?.toUpperCase();
         const ituCode  = data.txInfo?.itu?.toUpperCase();
         const Program  = data.txInfo?.tx?.replace(/%/g, '%25');
