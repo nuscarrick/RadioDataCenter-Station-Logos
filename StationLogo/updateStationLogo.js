@@ -577,8 +577,9 @@ function updateStationLogo(piCode, ituCode, Program, frequency) {
   let oldItuCode = logoImage.attr('data-itucode');
   let oldProgram = logoImage.attr('data-Program');
 
-  if (piCode === '' || piCode === null || piCode.includes('?')) piCode = '?';
-    if (ituCode === '' || ituCode === null || ituCode.includes('?')) ituCode = '?';
+  // undefined when the message has no PI / no txInfo (no transmitter identified): '?' too, instead of throwing.
+  if (!piCode || piCode.includes('?')) piCode = '?';
+    if (!ituCode || ituCode.includes('?')) ituCode = '?';
     if (!Program) Program = '';
 
     // If the PI code has changed, trigger a delay to check again
