@@ -1,0 +1,9 @@
+{
+  "plugin": {
+    "stationLogoPlugin": {
+      "playStopButton": "Oynat / Durdur Butonu",
+      "stereoMonoToggle": "Stereo / Mono geçişi",
+      "stationLogo": "İstasyon Logosu"
+    }
+  }
+}

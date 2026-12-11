@@ -1,0 +1,9 @@
+{
+  "plugin": {
+    "stationLogoPlugin": {
+      "playStopButton": "Play / Stop Button",
+      "stereoMonoToggle": "Stereo / Mono toggle",
+      "stationLogo": "Station Logo"
+    }
+  }
+}
